@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Japanese Chat Clinic — ต้นแบบฟอร์มสร้างร่าง</title>
+<style>
+:root{font-family:system-ui,"Noto Sans Thai","Noto Sans JP",sans-serif;color:#203247;background:#f3f6fa}*{box-sizing:border-box}body{margin:0}header{background:#142941;color:white;padding:2rem max(1rem,calc((100vw - 920px)/2))}header h1{margin:0}header p{color:#d5e1ef;line-height:1.6}main{max-width:920px;margin:1.5rem auto;padding:0 1rem 3rem}.card{background:white;border:1px solid #d9e2eb;border-radius:14px;padding:1.3rem;margin:1rem 0;box-shadow:0 2px 9px #172d420c}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:.8rem}h2{font-size:1.28rem;margin:.1rem 0 .9rem}h3{font-size:1.08rem}p{line-height:1.7}.muted{color:#506379}.note{background:#fff6e6;border-left:4px solid #b67616;border-radius:5px;padding:.85rem}.ok{background:#e9f5f0;border-left:4px solid #27836c;padding:.85rem}button,input,select{font:inherit}button{cursor:pointer;border:1px solid #a9c0d2;border-radius:9px;background:#fff;color:#173b59;padding:.75rem 1rem}button:hover{background:#edf6fc;border-color:#176593}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d1902b;outline-offset:2px}.pick{text-align:left;width:100%;min-height:85px}.pick strong{display:block;font-size:1.05rem}.back{margin-bottom:1rem}.primary{background:#16618b;color:white;border-color:#16618b;margin-top:1rem}.primary:hover{background:#124d70;color:white}.field{margin:1.1rem 0}.field label{display:block;font-weight:650;margin-bottom:.38rem}.field input,.field select{display:block;width:100%;max-width:550px;padding:.7rem;border:1px solid #a8bac8;border-radius:8px;background:white;color:#203247}.field small{display:block;color:#526579;margin-top:.3rem;line-height:1.5}.jp{font-family:"Noto Sans JP",system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.95;background:#f5f8fb;border-left:4px solid #6d94b1;border-radius:5px;padding:1rem}#feedback{color:#a02d31;font-weight:bold}.chips{display:flex;gap:.5rem;flex-wrap:wrap}.chips span{background:#e6eef5;border-radius:20px;padding:.3rem .7rem;font-size:.9rem}footer{color:#526579;font-size:.9rem;line-height:1.7}ul{line-height:1.8}
+</style></head><body><header><h1>Japanese Chat Clinic</h1><p>เลือกผู้รับ → เลือกสถานการณ์ → เลือกรายละเอียดทั่วไป → กรอกข้อมูลเฉพาะ → ดูร่างภาษาญี่ปุ่น</p><p>ต้นแบบแบบไม่ใช้ AI: ข้อความประกอบจากแม่แบบที่กำหนดไว้ ไม่ใช่การแปลหรือการตรวจข้อความอิสระ</p></header><main><div id="app"></div><footer>ต้นแบบเพื่อสาธิตแนวคิด ไม่ใช่คำรับรองความถูกต้องหรือความเหมาะสมในการส่งจริง ภาษาและรูปแบบควรได้รับการตรวจทานโดยอาจารย์/ผู้เชี่ยวชาญ และต้องปรับตามธรรมเนียมของสถานศึกษา บริษัท หรือร้านค้า อย่ากรอกข้อมูลส่วนตัวหรือข้อมูลลูกค้าจริงในการทดลอง</footer></main>
+<script>
+'use strict';
+const people=[{id:'teacher',name:'อาจารย์',desc:'เรื่องเรียน งาน และการนัดหมาย'},{id:'boss',name:'หัวหน้า',desc:'การเข้างาน การลา และรายงานข้อผิดพลาด'},{id:'customer',name:'ลูกค้า',desc:'ตอบคำถามและแจ้งข้อมูลสินค้า'}];
+// ฟิลด์ select คือวลีที่เตรียมไว้; ช่องพิมพ์ใช้กับข้อเท็จจริงเท่านั้น ไม่มีการแปลข้อความอิสระ
+const cases=[
+{id:'appointment',person:'teacher',title:'ขอเปลี่ยนนัด',fields:[
+ {key:'old',label:'วันนัดเดิม',type:'date',required:true},
+ {key:'oldTime',label:'เวลาเดิม (ถ้าทราบ)',type:'time'},
+ {key:'reason',label:'เหตุผลที่ต้องเปลี่ยน',type:'select',required:true,choices:[['ill','ไม่สบาย'],['conflict','มีธุระที่เลื่อนไม่ได้'],['schedule','ตารางเรียน/กิจกรรมชนกัน'],['private','ไม่ระบุรายละเอียด']]},
+ {key:'plan',label:'ต้องการนัดใหม่แบบใด',type:'select',required:true,choices:[['ask','ถามช่วงเวลาที่อาจารย์สะดวก'],['propose','เสนอวันเวลาใหม่']]},
+ {key:'newDate',label:'วันใหม่ที่ต้องการเสนอ',type:'date',required:true,when:{key:'plan',is:'propose'}},
+ {key:'newTime',label:'เวลาใหม่ที่ต้องการเสนอ',type:'time',required:true,when:{key:'plan',is:'propose'}}],
+ make:v=>`先生、お世話になっております。\n${date(v.old)}${v.oldTime?' '+clock(v.oldTime):''}のお約束について、ご相談がありご連絡しました。\n${{ill:'体調不良のため',conflict:'外せない用事があるため',schedule:'授業や活動の予定と重なってしまったため',private:'都合により'}[v.reason]}、予定していた日時に伺うことが難しくなりました。\n恐れ入りますが、${v.plan==='ask'?'別の日程に変更していただくことは可能でしょうか。先生のご都合のよい日時を教えていただけますと幸いです。':date(v.newDate)+' '+clock(v.newTime)+'に変更していただくことは可能でしょうか。ご都合が合わない場合は、先生のご都合のよい日時を教えていただけますと幸いです。'}\nどうぞよろしくお願いいたします。`,tip:'อย่าถือว่านัดใหม่ได้รับการยืนยันแล้ว; ตรวจวันเวลาและขอความสะดวกของอาจารย์ก่อน'},
+{id:'followup',person:'teacher',title:'ถามความคืบหน้าหลังส่งงาน',fields:[
+ {key:'work',label:'ชื่องาน/หัวข้อ (กรอกชื่อสั้น ๆ เป็นภาษาญี่ปุ่นหรือชื่อทางการ)',type:'text',required:true,max:60,hint:'ไม่ใช่ช่องให้พิมพ์ประโยคไทยเพื่อแปล'},
+ {key:'sent',label:'วันที่ส่งงาน',type:'date',required:true},
+ {key:'request',label:'อยากถามเรื่องใด',type:'select',required:true,choices:[['time','ช่วงเวลาที่อาจได้รับข้อเสนอแนะ'],['receipt','ตรวจสอบว่าได้รับงานแล้วหรือไม่']]}],
+ make:v=>`先生、お世話になっております。\n${date(v.sent)}にお送りした「${v.work}」について、ご連絡しました。\nお忙しいところ恐れ入りますが、${v.request==='time'?'ご確認いただける時期の目安を教えていただけますでしょうか。':'お手元に届いているか、ご確認いただけますでしょうか。'}\nどうぞよろしくお願いいたします。`,tip:'ตรวจว่าส่งงานไปแล้วจริง และชื่อเรื่องตรงกับงานที่ส่ง; ไม่ควรใช้เพื่อเร่งอาจารย์'},
+{id:'latework',person:'teacher',title:'แจ้งว่าจะส่งงานช้า',fields:[
+ {key:'work',label:'ชื่องาน (ภาษาญี่ปุ่นหรือชื่อทางการ)',type:'text',required:true,max:60},
+ {key:'due',label:'วันกำหนดส่งเดิม',type:'date',required:true},
+ {key:'reason',label:'เหตุผล',type:'select',required:true,choices:[['health','ไม่สบาย'],['delay','เตรียมงานไม่ทัน'],['private','ไม่ลงรายละเอียด']]}],
+ make:v=>`先生、お世話になっております。\n${date(v.due)}締め切りの「${v.work}」について、ご相談があります。\n${{health:'体調不良のため',delay:'準備が遅れており',private:'都合により'}[v.reason]}、期限までに提出することが難しい状況です。申し訳ありません。\n遅れての提出が可能かどうか、また可能な場合の提出方法について、ご教示いただけますでしょうか。\nどうぞよろしくお願いいたします。`,tip:'ระบบไม่ได้อนุญาตให้ส่งช้าแทนอาจารย์ ต้องตรวจระเบียบและรอคำตอบจริง'},
+{id:'arrival',person:'boss',title:'แจ้งว่าจะมาสาย',fields:[
+ {key:'reason',label:'สาเหตุ',type:'select',required:true,choices:[['train','รถไฟล่าช้า'],['traffic','การจราจรติดขัด'],['health','ไม่สบาย'],['other','มีเหตุขัดข้อง (ไม่ลงรายละเอียด)']]},
+ {key:'known',label:'ทราบเวลาที่คาดว่าจะถึงหรือไม่',type:'select',required:true,choices:[['yes','ทราบ'],['no','ยังไม่ทราบ']]},
+ {key:'arrival',label:'เวลาที่คาดว่าจะถึง',type:'time',when:{key:'known',is:'yes'},required:true}],
+ make:v=>`おはようございます。\n${{train:'電車の遅延により',traffic:'交通渋滞により',health:'体調不良のため',other:'事情により'}[v.reason]}、出勤が遅れる見込みです。申し訳ありません。\n${v.known==='yes'?`到着予定時刻は${clock(v.arrival)}ごろです。変更があれば、すぐにご連絡します。`:'到着予定時刻が分かり次第、改めてご連絡します。'}`,tip:'ใช้เวลาที่คาดว่าจะถึงจริงเท่านั้น; ถ้ามีงานเร่งด่วนให้ติดต่อเพิ่มเติมตามระเบียบองค์กร'},
+{id:'sick',person:'boss',title:'ขอหยุดเพราะไม่สบาย',fields:[
+ {key:'day',label:'วันที่จะหยุด',type:'date',required:true},
+ {key:'period',label:'ระยะเวลา',type:'select',required:true,choices:[['one','ทั้งวัน'],['morning','ช่วงเช้า'],['afternoon','ช่วงบ่าย']]},
+ {key:'status',label:'สถานะงานที่ต้องส่งต่อ',type:'select',required:true,choices:[['none','ไม่มีงานด่วนที่ต้องแจ้ง'],['pending','มีงานที่ต้องแจ้งเพิ่มเติม (ติดต่อหัวหน้าแยกต่างหาก)']]}],
+ make:v=>`お疲れさまです。\n体調不良のため、${date(v.day)}${{one:'は出勤が難しい状況です',morning:'の午前中は出勤が難しい状況です',afternoon:'の午後は勤務が難しい状況です'}[v.period]}。急なご連絡となり、申し訳ありません。\nお休みについてご相談させていただけますでしょうか。必要な手続きがあれば、ご指示いただけますと幸いです。${v.status==='pending'?'\n業務の引き継ぎについては、別途ご連絡します。':''}`,tip:'แจ้งตามช่องทางและขั้นตอนการลาของที่ทำงาน; ข้อความนี้ไม่ถือเป็นการอนุมัติลา'},
+{id:'mistake',person:'boss',title:'รายงานว่าพบข้อมูลผิด',fields:[
+ {key:'doc',label:'ชื่อเอกสาร/ไฟล์ (ชื่อทางการหรือภาษาญี่ปุ่น)',type:'text',required:true,max:60},
+ {key:'spot',label:'ตำแหน่งที่ผิด (เลือกวิธีระบุ)',type:'select',required:true,choices:[['page','เลขหน้า'],['table','ตาราง'],['general','ยังระบุตำแหน่งไม่ได้']]},
+ {key:'page',label:'เลขหน้า',type:'number',min:1,max:999,required:true,when:{key:'spot',is:'page'}},
+ {key:'table',label:'หมายเลขตาราง',type:'number',min:1,max:999,required:true,when:{key:'spot',is:'table'}},
+ {key:'status',label:'สถานะการแก้ไข',type:'select',required:true,choices:[['checking','กำลังตรวจสอบ ยังไม่ยืนยันค่าที่ถูก'],['ready','ยืนยันค่าที่ถูกและกำลังเตรียมฉบับแก้ไข']]}],
+ make:v=>`お疲れさまです。\n先ほどお送りした「${v.doc}」${v.spot==='page'?'の'+v.page+'ページ目':v.spot==='table'?'の表'+v.table:''}に、数値の誤りがあることに気づきました。申し訳ありません。\n${v.status==='checking'?'該当箇所を確認し、内容が確定し次第、改めてご連絡します。':'確認した内容を反映した修正版を準備し、お送りします。'}\nすでに資料をご使用でしたら、お知らせいただけますと幸いです。`,tip:'ตัวอย่างนี้ใช้สำหรับข้อผิดพลาดด้านตัวเลขเท่านั้น; ระบุเอกสารให้ถูกและตรวจว่ามีผู้นำไปใช้หรือยัง'},
+{id:'unknown',person:'customer',title:'ตอบคำถามที่ยังไม่ทราบคำตอบ',fields:[
+ {key:'topic',label:'เรื่องที่ลูกค้าถาม',type:'select',required:true,choices:[['delivery','วันจัดส่ง'],['stock','จำนวนสินค้าในสต็อก'],['spec','รายละเอียดสินค้า']]},
+ {key:'follow',label:'วิธีติดตามผลที่ทำได้จริง',type:'select',required:true,choices:[['reply','จะกลับมาตอบในช่องแชตนี้'],['contact','จะติดต่อกลับตามช่องทางที่ตกลงกับลูกค้าแล้ว']]}],
+ make:v=>`お問い合わせありがとうございます。\n${{delivery:'お届け予定日',stock:'在庫数',spec:'商品の詳細'}[v.topic]}について、現在確認しております。\n確認が取れ次第、${v.follow==='reply'?'こちらのチャットで改めてご案内いたします。':'お約束した方法で改めてご連絡いたします。'}\nお待たせして申し訳ございません。`,tip:'ห้ามรับปากวันหรือข้อมูลที่ยังไม่ยืนยัน; เลือกช่องทางติดต่อกลับเฉพาะที่ทำได้จริง'},
+{id:'outstock',person:'customer',title:'แจ้งว่าสินค้าหมด',fields:[
+ {key:'product',label:'ชื่อ/รหัสสินค้า (ใช้ชื่อทางการ ไม่ใช่คำอธิบายยาว)',type:'text',required:true,max:60},
+ {key:'restock',label:'กำหนดสินค้าเข้ารอบใหม่',type:'select',required:true,choices:[['unknown','ยังไม่ทราบ'],['confirmed','ยืนยันวันแล้ว']]},
+ {key:'newDate',label:'วันเข้าใหม่ที่ยืนยันแล้ว',type:'date',required:true,when:{key:'restock',is:'confirmed'}},
+ {key:'alternative',label:'เสนอสินค้าอื่นได้หรือไม่',type:'select',required:true,choices:[['yes','มีสินค้าทางเลือกที่ตรวจสอบแล้ว (ยังไม่ระบุรุ่น)'],['no','ยังไม่มีข้อมูลทางเลือก']] }],
+ make:v=>`お問い合わせありがとうございます。\n申し訳ございませんが、「${v.product}」は現在在庫がございません。\n${v.restock==='unknown'?'再入荷時期は現時点では未定です。':'再入荷予定日は'+date(v.newDate)+'です。ただし、入荷状況により変更となる場合がございます。'}\n${v.alternative==='yes'?'よろしければ、別の商品をご案内できますので、ご希望をお聞かせください。':'ご希望に添えず、申し訳ございません。'}`,tip:'เลือก “ยืนยันวันแล้ว” เฉพาะเมื่อร้านยืนยันจริง; อย่าเสนอสินค้าทางเลือกที่ไม่มีในสต็อก'},
+{id:'wrongprice',person:'customer',title:'ขอโทษเมื่อส่งข้อมูลผิด',fields:[
+ {key:'item',label:'ข้อมูลที่ส่งผิด',type:'select',required:true,choices:[['price','ราคา'],['delivery','กำหนดส่งสินค้า'],['spec','รายละเอียดสินค้า']]},
+ {key:'state',label:'สถานะการตรวจสอบข้อมูลที่ถูกต้อง',type:'select',required:true,choices:[['pending','ยังตรวจสอบอยู่'],['confirmed','ยืนยันแล้ว แต่จะส่งรายละเอียดที่ตรวจแล้วแยกต่างหาก']]}],
+ make:v=>`先ほどご案内した${{price:'価格',delivery:'お届け予定日',spec:'商品情報'}[v.item]}に誤りがございました。誤った情報をお伝えし、誠に申し訳ございません。\n${v.state==='pending'?'正しい内容を確認のうえ、改めてご連絡いたします。':'確認済みの正しい内容を、改めてご案内いたします。'}\nお待たせして恐れ入りますが、少々お時間をいただけますでしょうか。`,tip:'ต้องส่งข้อมูลที่ถูกต้องตามไปจริง; กรณีราคา/เงื่อนไขที่กระทบลูกค้าควรทำตามนโยบายร้านและแจ้งผู้รับผิดชอบ'}
+];
+const app=document.getElementById('app');const state={person:null,case:null};
+function node(tag,text,cls){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e}
+function section(title){let x=node('section',undefined,'card');x.append(node('h2',title));app.append(x);return x}
+function btn(text,fn,cls){let e=node('button',text,cls);e.type='button';e.addEventListener('click',fn);return e}
+function date(s){const [y,m,d]=s.split('-').map(Number);return `${y}年${m}月${d}日`}
+function clock(s){const [h,m]=s.split(':').map(Number);return `${h}時${m?m+'分':''}`}
+function reset(){app.replaceChildren();window.scrollTo({top:0,behavior:'smooth'})}
+function home(){state.person=null;state.case=null;reset();let c=section('1. คุณจะส่งข้อความหาใคร?'),grid=node('div',undefined,'grid');people.forEach(p=>{let b=btn('',()=>choosePerson(p.id),'pick');b.append(node('strong',p.name),node('span',p.desc,'muted'));grid.append(b)});c.append(grid);let info=section('วิธีใช้งาน');info.append(node('p','ตัวเลือกใช้วลีภาษาญี่ปุ่นที่เตรียมไว้ ส่วนช่องกรอกเองใช้สำหรับวัน เวลา และชื่อเฉพาะเท่านั้น เว็บจะไม่แปลข้อความภาษาไทยที่พิมพ์ลงในช่องชื่อเรื่องหรือสินค้า'))}
+function choosePerson(id){state.person=id;state.case=null;reset();let p=people.find(x=>x.id===id),c=section('2. ส่งหา'+p.name+' — เลือกสถานการณ์');c.append(btn('← เปลี่ยนผู้รับ',home,'back'));let grid=node('div',undefined,'grid');cases.filter(x=>x.person===id).forEach(s=>grid.append(btn(s.title,()=>form(s.id),'pick')));c.append(grid)}
+function form(id){state.case=id;reset();const s=cases.find(x=>x.id===id),p=people.find(x=>x.id===s.person),c=section('3. '+p.name+' → '+s.title);c.append(btn('← เลือกสถานการณ์อื่น',()=>choosePerson(s.person),'back'),node('p','เลือกสิ่งที่เกิดขึ้นจริง แล้วกรอกเฉพาะข้อมูลที่ตรวจสอบแล้ว','muted'));const f=node('form');f.noValidate=true;const inputs={};const rows={};
+ s.fields.forEach(field=>{let row=node('div',undefined,'field'),lab=node('label',field.label),input;
+ if(field.type==='select'){input=node('select');input.append(new Option('— กรุณาเลือก —',''));field.choices.forEach(([val,label])=>input.append(new Option(label,val)))}else{input=node('input');input.type=field.type;if(field.type==='text'){input.maxLength=field.max||80;input.placeholder='กรอกชื่อเฉพาะ ไม่ใช่ประโยค'}if(field.type==='number'){input.min=field.min;input.max=field.max;input.step='1'}}
+ input.id='field-'+field.key;input.name=field.key;input.required=!!field.required;lab.htmlFor=input.id;row.append(lab,input);if(field.hint)row.append(node('small',field.hint));f.append(row);inputs[field.key]=input;rows[field.key]=row});
+ function visibility(){s.fields.forEach(field=>{const active=!field.when||inputs[field.when.key].value===field.when.is;rows[field.key].hidden=!active;inputs[field.key].disabled=!active});const old=document.getElementById('output');if(old)old.remove();feedback.textContent=''}
+ const feedback=node('p','','');feedback.id='feedback';feedback.setAttribute('role','alert');f.append(feedback);f.append(btn('สร้างร่างข้อความภาษาญี่ปุ่น',()=>{},'primary'));const generate=f.lastElementChild;generate.type='submit';generate.onclick=null;
+ f.addEventListener('input',visibility);f.addEventListener('change',visibility);f.addEventListener('submit',e=>{e.preventDefault();const v={};for(const field of s.fields){if(inputs[field.key].disabled)continue;const input=inputs[field.key];let value=input.value.trim();if(field.required&&!value){feedback.textContent='กรุณากรอกหรือเลือกข้อมูลที่จำเป็นให้ครบ';input.focus();return}if(value&&!input.checkValidity()){feedback.textContent='ข้อมูลบางช่องไม่อยู่ในรูปแบบที่กำหนด';input.focus();return}v[field.key]=value}feedback.textContent='';const old=document.getElementById('output');if(old)old.remove();let out=node('section',undefined,'card');out.id='output';out.append(node('h2','4. ร่างข้อความที่ประกอบจากแม่แบบ'),node('p','ข้อความนี้ประกอบจากช้อยส์และข้อมูลที่คุณกรอก ไม่ได้ตรวจสอบว่าข้อเท็จจริงเป็นจริง','muted'),node('div',s.make(v),'jp'),node('p','ตรวจอีกครั้งก่อนส่ง: '+s.tip,'note'));let controls=node('div',undefined,'chips');controls.append(node('span','แก้ไขข้อมูลด้านบนแล้วกดสร้างใหม่ได้'));out.append(controls);const copy=btn('คัดลอกร่างข้อความ',async()=>{try{await navigator.clipboard.writeText(out.querySelector('.jp').textContent);copy.textContent='คัดลอกแล้ว'}catch{copy.textContent='คัดลอกไม่ได้: โปรดเลือกข้อความด้วยตนเอง'}},'primary');out.append(copy);c.after(out);out.scrollIntoView({behavior:'smooth',block:'start'})});c.append(f);visibility()}
+home();
+</script></body></html>
